@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DGPS RTK Rover</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header>
+    <h1>DGPS RTK Rover</h1>
+    <div id="conn-status" class="badge disconnected">Disconnected</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="status">Status</button>
+    <button class="tab" data-tab="position">Position</button>
+    <button class="tab" data-tab="survey">Survey</button>
+    <button class="tab" data-tab="session">Session</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </nav>
+
+  <main>
+    <section id="tab-status" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <h2>RTK Fix</h2>
+          <div id="fix-badge" class="fix none">No Fix</div>
+        </div>
+        <div class="card">
+          <h2>GNSS</h2>
+          <dl>
+            <dt>Satellites</dt><dd id="num-sv">—</dd>
+            <dt>pDOP</dt><dd id="pdop">—</dd>
+            <dt>hAcc</dt><dd id="h-acc">—</dd>
+            <dt>vAcc</dt><dd id="v-acc">—</dd>
+            <dt>Acc Source</dt><dd id="acc-source">—</dd>
+            <dt>Diff Age</dt><dd id="diff-age">—</dd>
+            <dt>Fix Type</dt><dd id="fix-type">—</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2>UBX Message Rates</h2>
+          <div id="ubx-msg-list" class="ubx-msg-list">
+            <div class="ubx-msg-empty">Waiting for UBX frames...</div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>NTRIP</h2>
+          <dl>
+            <dt>Connected</dt><dd id="ntrip-connected">—</dd>
+            <dt>Mountpoint</dt><dd id="ntrip-mount">—</dd>
+            <dt>Bytes RX</dt><dd id="ntrip-bytes">—</dd>
+            <dt>GGA Age</dt><dd id="ntrip-gga-age">—</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2>IMU / Pole Tilt</h2>
+          <div class="tilt-widget">
+            <svg id="tilt-bubble-status" class="tilt-bubble" viewBox="0 0 120 120" aria-label="Tilt indicator">
+              <circle cx="60" cy="60" r="52" class="bubble-ring"/>
+              <circle cx="60" cy="60" r="36" class="bubble-limit" stroke-dasharray="4 4"/>
+              <line x1="60" y1="12" x2="60" y2="108" class="bubble-cross"/>
+              <line x1="12" y1="60" x2="108" y2="60" class="bubble-cross"/>
+              <circle id="bubble-dot-status" cx="60" cy="60" r="7" class="bubble-dot"/>
+            </svg>
+            <div class="tilt-readout">
+              <div class="tilt-main"><span id="imu-tilt-status">—</span></div>
+              <dl class="tilt-dl">
+                <dt>Roll</dt><dd id="imu-roll-status">—</dd>
+                <dt>Pitch</dt><dd id="imu-pitch-status">—</dd>
+                <dt>Yaw</dt><dd id="imu-yaw-status">—</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Survey</h2>
+          <dl>
+            <dt>State</dt><dd id="survey-state">—</dd>
+            <dt>Occupation</dt><dd id="occupation-pct">—</dd>
+            <dt>Last QC</dt><dd id="last-qc">—</dd>
+            <dt>Session Points</dt><dd id="session-count">—</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-position" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Antenna (ARP)</h2>
+          <dl>
+            <dt>Latitude</dt><dd id="ant-lat">—</dd>
+            <dt>Longitude</dt><dd id="ant-lon">—</dd>
+            <dt>h (ellipsoidal, m)</dt><dd id="ant-h-ell">—</dd>
+            <dt>N (geoid sep, m)</dt><dd id="ant-geoid">—</dd>
+            <dt>H (MSL, m)</dt><dd id="ant-h-msl">—</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2>Compensated (Pole Tip)</h2>
+          <dl>
+            <dt>Latitude</dt><dd id="comp-lat">—</dd>
+            <dt>Longitude</dt><dd id="comp-lon">—</dd>
+            <dt>h (ellipsoidal, m)</dt><dd id="comp-h-ell">—</dd>
+            <dt>N (geoid sep, m)</dt><dd id="comp-geoid">—</dd>
+            <dt>H (MSL, m)</dt><dd id="comp-h-msl">—</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <h2>Compensation Offset</h2>
+          <dl>
+            <dt>Horizontal</dt><dd id="comp-offset-h">—</dd>
+            <dt>Vertical</dt><dd id="comp-offset-v">—</dd>
+            <dt>Total 3D</dt><dd id="comp-offset-3d">—</dd>
+          </dl>
+        </div>
+        <div class="card form-card">
+          <h2>Geoid / MSL (H = h − N)</h2>
+          <p id="geoid-warn" class="hint warn hidden">GNSS geoid N≈0 — module likely reports ellipsoidal as MSL. Calibrate against a known MSL height.</p>
+          <dl>
+            <dt>N source</dt><dd id="geoid-source">—</dd>
+            <dt>N GNSS (m)</dt><dd id="geoid-n-gnss">—</dd>
+            <dt>N applied (m)</dt><dd id="geoid-n-applied">—</dd>
+          </dl>
+          <label><input type="checkbox" id="geoid-manual"> Use manual N</label>
+          <label>Manual N (m) <input type="number" id="geoid-n-m" value="0" step="0.001"></label>
+          <label>Known H MSL at this point (m) <input type="number" id="geoid-known-h" step="0.001" placeholder="e.g. 192"></label>
+          <div class="actions">
+            <button id="btn-geoid-apply" type="button">Apply Manual N</button>
+            <button id="btn-geoid-calibrate" type="button" class="primary">Calibrate from Known H</button>
+            <button id="btn-geoid-gnss" type="button">Use GNSS N</button>
+          </div>
+          <p class="hint">Example: other DGPS H=192, this device h=98 → N = 98−192 = −94 m.</p>
+        </div>
+        <div class="card imu-card-wide">
+          <h2>IMU / Pole Tilt</h2>
+          <div class="tilt-widget tilt-widget-wide">
+            <svg id="tilt-bubble-position" class="tilt-bubble tilt-bubble-lg" viewBox="0 0 160 160" aria-label="Tilt indicator">
+              <circle cx="80" cy="80" r="70" class="bubble-ring"/>
+              <circle cx="80" cy="80" r="48" class="bubble-limit" stroke-dasharray="5 5"/>
+              <line x1="80" y1="14" x2="80" y2="146" class="bubble-cross"/>
+              <line x1="14" y1="80" x2="146" y2="80" class="bubble-cross"/>
+              <text x="80" y="18" class="bubble-label" text-anchor="middle">N</text>
+              <circle id="bubble-dot-position" cx="80" cy="80" r="9" class="bubble-dot"/>
+            </svg>
+            <div class="tilt-readout">
+              <div class="tilt-main" id="imu-tilt-big">—</div>
+              <p id="tilt-hint" class="tilt-hint">Hold pole vertical within 5° for capture</p>
+              <dl class="tilt-dl tilt-dl-grid">
+                <dt>Roll</dt><dd id="imu-roll">—</dd>
+                <dt>Pitch</dt><dd id="imu-pitch">—</dd>
+                <dt>Yaw</dt><dd id="imu-yaw">—</dd>
+                <dt>Quaternion</dt><dd id="imu-quat" class="quat-dd">—</dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="card imu-cal-card">
+          <h2>IMU Calibration</h2>
+          <div class="cal-grid">
+            <div class="cal-meter" data-sensor="sys"><span class="cal-label">Sys</span><div class="cal-bar"><span class="cal-fill"></span></div><span class="cal-val" id="cal-sys">0</span></div>
+            <div class="cal-meter" data-sensor="gyro"><span class="cal-label">Gyro</span><div class="cal-bar"><span class="cal-fill"></span></div><span class="cal-val" id="cal-gyro">0</span></div>
+            <div class="cal-meter" data-sensor="accel"><span class="cal-label">Accel</span><div class="cal-bar"><span class="cal-fill"></span></div><span class="cal-val" id="cal-accel">0</span></div>
+            <div class="cal-meter" data-sensor="mag"><span class="cal-label">Mag</span><div class="cal-bar"><span class="cal-fill"></span></div><span class="cal-val" id="cal-mag">0</span></div>
+          </div>
+          <p id="mag-cal-warn" class="tilt-hint warn hidden">Magnetometer calibration incomplete — move pole in figure-8 away from metal.</p>
+          <div class="upright-row">
+            <span id="upright-badge" class="badge disconnected">Upright ref: not set</span>
+            <button id="btn-set-upright" class="primary">Set Upright Reference</button>
+          </div>
+          <p class="hint">Hold the pole perfectly vertical, then click Set Upright Reference.</p>
+          <div id="upright-toast" class="toast hidden"></div>
+        </div>
+        <div class="card">
+          <h2>Map</h2>
+          <a id="map-link" href="#" target="_blank" rel="noopener">Open in OpenStreetMap</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-survey" class="panel">
+      <div class="survey-layout">
+        <div class="card form-card">
+          <h2>Point Capture</h2>
+          <div class="mode-toggle" role="group" aria-label="Survey mode">
+            <button type="button" id="mode-topo" class="mode-btn">Topo</button>
+            <button type="button" id="mode-control" class="mode-btn active">Control</button>
+          </div>
+          <p id="mode-hint" class="hint">Control: 1 cm class — double occupation with re-init required.</p>
+          <label>Point ID <input type="text" id="point-id" value="P001"></label>
+          <label>Antenna Height (HI, m) <input type="number" id="hi-m" value="1.55" step="0.01" min="0"></label>
+          <label>Min occupation (s) <input type="range" id="occupation-s" min="10" max="180" value="90"><span id="occupation-label">90 s</span></label>
+          <label>Target tip σ horiz (mm) <input type="number" id="sigma-h-mm" value="10" step="1" min="1"></label>
+          <label>Target tip σ vert (mm) <input type="number" id="sigma-v-mm" value="20" step="1" min="1"></label>
+          <label>Max wait (s) <input type="number" id="max-wait-s" value="180" step="10" min="10"></label>
+          <div class="actions">
+            <button id="btn-capture" class="primary">Capture Point</button>
+            <button id="btn-cancel" class="danger" disabled>Cancel</button>
+          </div>
+          <p id="capture-hint" class="hint">Requires RTK fixed with all QC gates passing.</p>
+          <div id="capture-toast" class="toast hidden"></div>
+        </div>
+        <div class="card capture-status-card">
+          <h2>Quality Gates</h2>
+          <ul id="qc-checklist" class="qc-checklist">
+            <li data-gate="rtk"><span class="qc-icon">○</span><span class="qc-label">RTK fixed</span></li>
+            <li data-gate="sats"><span class="qc-icon">○</span><span class="qc-label">Satellites ≥ 12</span></li>
+            <li data-gate="pdop"><span class="qc-icon">○</span><span class="qc-label">pDOP ≤ 2.0</span></li>
+            <li data-gate="diff"><span class="qc-icon">○</span><span class="qc-label">Diff age ≤ 5 s</span></li>
+            <li data-gate="tilt"><span class="qc-icon">○</span><span class="qc-label">Tilt ≤ 5°</span></li>
+            <li data-gate="hacc"><span class="qc-icon">○</span><span class="qc-label">hAcc ≤ 10 mm</span></li>
+            <li data-gate="vacc"><span class="qc-icon">○</span><span class="qc-label">vAcc ≤ 20 mm</span></li>
+            <li data-gate="horiz"><span class="qc-icon">○</span><span class="qc-label">Tip horiz σ ≤ 10 mm</span></li>
+            <li data-gate="vert"><span class="qc-icon">○</span><span class="qc-label">Tip vert σ ≤ 20 mm</span></li>
+            <li data-gate="hp"><span class="qc-icon">○</span><span class="qc-label">HPPOSLLH active</span></li>
+            <li data-gate="phase"><span class="qc-icon">○</span><span class="qc-label">Control phase ready</span></li>
+          </ul>
+          <div id="capture-progress-wrap" class="capture-progress hidden">
+            <div class="progress-header">
+              <span id="capture-state-label">Occupying</span>
+              <span id="capture-progress-pct">0%</span>
+            </div>
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="capture-progress-fill" class="progress-fill"></div>
+            </div>
+            <dl class="capture-stats">
+              <dt>Samples</dt><dd id="capture-samples">0</dd>
+              <dt>QC fails</dt><dd id="capture-bad-samples">0</dd>
+              <dt>Tip horiz σ</dt><dd id="capture-horiz-std">—</dd>
+              <dt>Tip vert σ</dt><dd id="capture-vert-std">—</dd>
+              <dt>Phase</dt><dd id="capture-phase">—</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-session" class="panel">
+      <div class="card">
+        <div class="actions">
+          <button id="btn-refresh-points">Refresh</button>
+          <button id="btn-export">Export Session to SD</button>
+        </div>
+        <table id="points-table">
+          <thead>
+            <tr><th>ID</th><th>Mode</th><th>Occ</th><th>Lat</th><th>Lon</th><th>h (m)</th><th>N (m)</th><th>H (m)</th><th>σ horiz</th><th>σ vert</th><th>Pair Δ</th><th>Prev Dist</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="panel">
+      <div class="card form-card">
+        <h2>WebSocket Connection</h2>
+        <label>WebSocket URL <input type="text" id="ws-url" placeholder="ws://dgps-rover.local:8080/ws"></label>
+        <div class="actions">
+          <button id="btn-save-settings" class="primary">Save &amp; Reconnect</button>
+        </div>
+        <p class="hint">Serve this UI with: <code>python3 -m http.server 8000</code> from the <code>web/</code> folder.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/ws-client.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

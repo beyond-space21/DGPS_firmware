@@ -1,0 +1,31 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "nvs_store.c"
+        "wifi_manager.c"
+        "ws_server.c"
+        "ubx_comm.c"
+        "ntrip_client.c"
+        "imu_handler.c"
+        "survey_logic.c"
+        "data_logger.c"
+        "status_led.c"
+        "geoid.c"
+    INCLUDE_DIRS "." "../include"
+    REQUIRES
+        nvs_flash
+        esp_wifi
+        esp_netif
+        esp_event
+        esp_http_server
+        mdns
+        esp_http_client
+        mbedtls
+        driver
+        fatfs
+        sdmmc
+        json
+        esp_timer
+        esp_rom
+        led_strip
+)
